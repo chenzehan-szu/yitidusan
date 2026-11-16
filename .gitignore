@@ -15,3 +15,4 @@ deploy/app/
 deploy/*.zip
 # 会话工具目录
 .dumate/
+.keys/
