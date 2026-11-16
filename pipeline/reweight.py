@@ -44,7 +44,8 @@ PROMPT = """你在核对一份立场归并结果。问题：{question}。读者�
 要求：
 1. 每条回答必须且只能归入一派，编号不重不漏，共 {n} 条。
 2. 只依据回答的实际主张判断，不要为了凑数硬塞；确实两边都不像的，归到最接近的一派。
-3. 只输出 JSON，不要解释：{{"assign":{{"A1":0,"A2":2,...}}}}，数字 0/1/2 对应上面三派的顺序。
+3. 划分要从「{label}」这个目的出发：不同目的的阵营划分可以不同，不要套用其他目的的划分。
+4. 只输出 JSON，不要解释：{{"assign":{{"A1":0,"A2":2,...}}}}，数字 0/1/2 对应上面三派的顺序。
 """
 
 
@@ -67,7 +68,10 @@ def run():
     raw = {t["id"]: t for t in json.loads((ROOT / "raw.json").read_text(encoding="utf-8"))}
     done = skipped = 0
 
+    only = sys.argv[1] if len(sys.argv) > 1 else None
     for topic in topics:
+        if only and topic["id"] != only:
+            continue
         answers = raw[topic["id"]]["answers"]
         block, votes = build_block(answers)
         for purpose in topic["purposes"]:
@@ -98,13 +102,13 @@ def run():
 
             weights = [0.0, 0.0, 0.0]
             counts = [0, 0, 0]
+            for c in camps:
+                c["ids"] = []
+                c["pct"] = 0
             for n, (camp_id, vote) in enumerate(zip(assign, votes), 1):
                 weights[camp_id] += math.log10(1 + max(vote, 0))
                 counts[camp_id] += 1
-                camps[camp_id].setdefault("ids", []).append("A%d" % n)
-            for i, c in enumerate(camps):
-                c["pct"] = 0
-                c["ids"] = []
+                camps[camp_id]["ids"].append("A%d" % n)
             pct = weights_to_pct(weights)
             for i, c in enumerate(camps):
                 c["pct"] = pct[i]

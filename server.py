@@ -173,11 +173,7 @@ class ApiError(Exception):
         self.message = message
 
 
-def gen_topic(secret_value, question):
-    answers = gather_answers(secret_value, question)
-    if len(answers) < 6:
-        raise ApiError("no_data", last_error or "这个问题下没取到足够的真实回答，换个问法试试")
-
+def generate_from(secret_value, question, answers):
     payload = {
         "model": MODEL,
         "stream": False,
@@ -279,6 +275,30 @@ def gen_topic(secret_value, question):
     return topic, sources
 
 
+def gen_topic(secret_value, question):
+    answers = gather_answers(secret_value, question)
+    if len(answers) < 6:
+        raise ApiError("no_data", "这个问题下没取到足够的真实回答，换个问法试试")
+    return generate_from(secret_value, question, answers)
+
+
+SEARCH_TTL = 600
+SEARCH_CACHE = {}
+
+
+def search_phase(secret_value, question):
+    answers = gather_answers(secret_value, question)
+    if len(answers) < 6:
+        raise ApiError("no_data", "这个问题下没取到足够的真实回答，换个问法试试")
+    token = hashlib.sha1((question + str(time.time())).encode("utf-8")).hexdigest()[:16]
+    SEARCH_CACHE[token] = (time.time(), question, answers)
+    if len(SEARCH_CACHE) > 30:
+        oldest = min(SEARCH_CACHE, key=lambda k: SEARCH_CACHE[k][0])
+        SEARCH_CACHE.pop(oldest, None)
+    authors = len({a.get("author") for a in answers if a.get("author")})
+    return {"token": token, "count": len(answers), "authors": authors, "question": question}
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -305,7 +325,8 @@ class Handler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
-        if urllib.parse.urlparse(self.path).path != "/api/ask":
+        path = urllib.parse.urlparse(self.path).path
+        if path not in ("/api/ask", "/api/search", "/api/generate"):
             self.send_json(404, {"ok": False, "code": "not_found", "message": "接口不存在"})
             return
         try:
@@ -313,6 +334,13 @@ class Handler(SimpleHTTPRequestHandler):
             data = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
         except Exception:
             self.send_json(400, {"ok": False, "code": "bad_request", "message": "请求格式不对"})
+            return
+
+        if path == "/api/search":
+            self.handle_search(data)
+            return
+        if path == "/api/generate":
+            self.handle_generate(data)
             return
 
         question = (data.get("question") or "").strip()
@@ -349,6 +377,47 @@ class Handler(SimpleHTTPRequestHandler):
         if len(CACHE) > 50:
             oldest = min(CACHE, key=lambda k: CACHE[k][0])
             CACHE.pop(oldest, None)
+        self.send_json(200, {"ok": True, "cached": False, "elapsed": round(time.time() - started, 1),
+                             "topic": topic, "sources": sources})
+
+    def handle_search(self, data):
+        question = (data.get("question") or "").strip()
+        if len(question) < 2 or len(question) > 60:
+            self.send_json(400, {"ok": False, "code": "bad_question", "message": "问题请控制在 2–60 字"})
+            return
+        if not secret():
+            self.send_json(503, {"ok": False, "code": "no_secret", "message": "服务端未配置 ZHIHU_ACCESS_SECRET"})
+            return
+        try:
+            info = search_phase(secret(), question)
+        except ApiError as e:
+            self.send_json(503 if e.code in ("auth", "no_secret") else 429 if e.code == "quota" else 502,
+                           {"ok": False, "code": e.code, "message": e.message})
+            return
+        except Exception as e:
+            self.send_json(502, {"ok": False, "code": "search_failed", "message": str(e)[:200]})
+            return
+        self.send_json(200, dict(info, ok=True))
+
+    def handle_generate(self, data):
+        token = (data.get("token") or "").strip()
+        hit = SEARCH_CACHE.get(token)
+        if not hit or time.time() - hit[0] > SEARCH_TTL:
+            self.send_json(410, {"ok": False, "code": "expired",
+                                 "message": "这一步的取数结果已过期，请重新提问"})
+            return
+        _, question, answers = hit
+        started = time.time()
+        try:
+            topic, sources = generate_from(secret(), question, answers)
+        except ApiError as e:
+            self.send_json(503 if e.code in ("auth", "no_secret") else 429 if e.code == "quota" else 502,
+                           {"ok": False, "code": e.code, "message": e.message})
+            return
+        except Exception as e:
+            self.send_json(500, {"ok": False, "code": "server_error", "message": str(e)[:200]})
+            return
+        CACHE[hashlib.sha1(question.encode("utf-8")).hexdigest()] = (time.time(), topic, sources)
         self.send_json(200, {"ok": True, "cached": False, "elapsed": round(time.time() - started, 1),
                              "topic": topic, "sources": sources})
 

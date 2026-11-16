@@ -87,7 +87,9 @@ no_ids = [ "%s/%s" % (t["id"], p["id"]) for t in topics for p in t["purposes"]
 if no_ids:
     print("提示：%d 个用途的阵营缺少 ids，占比无法从回答编号独立复算" % len(no_ids))
 check((ROOT / "server.py").exists(), "缺少 server.py")
-check("/api/ask" in html and 'id="askInput"' in html, "页面未接入实时提问")
+check('id="askInput"' in html and ("/api/ask" in html or ("/api/search" in html and "/api/generate" in html)),
+      "页面未接入实时提问")
+check("/api/search" in html and "/api/generate" in html, "页面未使用两阶段接口")
 check("ZHIHU_ACCESS_SECRET" not in html
       and "ZHIHU_ACCESS_SECRET" not in (ROOT / "data.generated.js").read_text(encoding="utf-8")
       and "ZHIHU_ACCESS_SECRET" not in (ROOT / "sources.js").read_text(encoding="utf-8"),

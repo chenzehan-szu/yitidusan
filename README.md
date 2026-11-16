@@ -34,18 +34,29 @@ python3 server.py
 ```
 
 - 每次提问只消耗 **1 次直答调用**，搜索结果去重使用；同一问题 1 小时内走内存缓存。
+- 页面按两段真实阶段提示进度：`POST /api/search` 取回答 → `POST /api/generate` 写三档，前端分别显示「已取到 N 条」与「正在写三档」。
 - 所有生成内容的输入都是本次取回的真实回答，模型只做归纳；原文链接随结果返回，页面可逐条点开。
 - 失败回退：未配置密钥、额度耗尽、接口超时、取不到足够回答时，接口返回明确错误码，页面保留精选话题并提示原因，不会白屏。
 
 ### 接口
 
-`POST /api/ask`
+`POST /api/search`（取回答，约 2–10 秒）
 
 ```json
 { "question": "要不要读博？" }
 ```
 
-成功：`{ "ok": true, "cached": false, "elapsed": 12.3, "topic": {...}, "sources": {...} }`
+成功：`{ "ok": true, "token": "…", "count": 18, "authors": 15 }`；token 10 分钟内有效。
+
+`POST /api/generate`（写三档，约 20–50 秒）
+
+```json
+{ "token": "…" }
+```
+
+成功：`{ "ok": true, "elapsed": 33.3, "topic": {...}, "sources": {...} }`
+
+`POST /api/ask` 保留为一步式接口，内部依次执行上面两步，供脚本或旧调用使用。
 
 失败：HTTP 400/429/502/503/504 + `{ "ok": false, "code": "quota|auth|no_secret|no_data|gen_failed|network", "message": "..." }`
 

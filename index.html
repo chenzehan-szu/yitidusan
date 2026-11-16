@@ -587,26 +587,37 @@
 
   function askQuestion(q){
     setBusy(true);
-    setAsk("loading", "正在取这个问题下的真实回答…");
+    setAsk("loading", "① 正在从知乎取这个问题下的真实回答…");
     var phase = setTimeout(function(){
-      setAsk("loading", "已取到回答，正在写三档读法…");
-    }, 5000);
-    fetch("/api/ask", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: q })
-    }).then(function(r){
-      return r.json().then(function(j){ return { status: r.status, body: j }; });
-    }).then(function(res){
+      setAsk("loading", "① 仍在取回答，网络慢时可能要二十秒…");
+    }, 12000);
+
+    function postJSON(url, payload){
+      return fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(function(r){
+        return r.json().then(function(j){ return { status: r.status, body: j }; });
+      });
+    }
+    function fail(res){
+      var err = new Error((res.body && res.body.message) || "生成失败");
+      err.code = (res.body && res.body.code) || "http";
+      return Promise.reject(err);
+    }
+
+    postJSON("/api/search", { question: q }).then(function(res){
       clearTimeout(phase);
-      if (!res.body || !res.body.ok) {
-        var err = new Error((res.body && res.body.message) || "生成失败");
-        err.code = (res.body && res.body.code) || "http";
-        throw err;
-      }
+      if (!res.body || !res.body.ok) return fail(res);
+      setAsk("loading", "② 已取到 " + res.body.count + " 条真实回答（" + res.body.authors +
+        " 位署名答主），正在写三档读法…");
+      return postJSON("/api/generate", { token: res.body.token });
+    }).then(function(res){
+      if (!res.body || !res.body.ok) return fail(res);
       addLiveTopic(res.body.topic, res.body.sources);
       var how = res.body.cached ? "来自缓存" : "用时 " + res.body.elapsed + " 秒";
-      setAsk("ok", "已生成：" + res.body.topic.question + "（" + how + "）。原文回答可在卡片下方逐条点开。");
+      setAsk("ok", "③ 已生成：" + res.body.topic.question + "（" + how + "）。原文回答可在卡片下方逐条点开。");
     }).catch(function(err){
       clearTimeout(phase);
       var msg = "实时生成不可用：" + (err.message || "网络错误") + "。已保留精选话题，可以先看它们。";
