@@ -1,0 +1,17 @@
+# 密钥：任何真实凭据都不进仓库，模板见 .env.example
+.env
+.env.*
+!.env.example
+# 生成产物备份与失败样本
+data.generated.bak.js
+data.generated.prev.js
+pipeline/_fail.log
+# 临时与缓存
+.tmp/
+__pycache__/
+*.pyc
+# 部署构建产物（可重新生成，不入库）
+deploy/app/
+deploy/*.zip
+# 会话工具目录
+.dumate/
