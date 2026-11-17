@@ -1,0 +1,13 @@
+{
+  "status": "measured",
+  "backend": "service",
+  "page_count": 11,
+  "requested_pages": null,
+  "full_document": true,
+  "input_sha256": "829b20feaf0a6a526ddd69e6aad08213092b9a04d2c219886e14c9aa25ec326d",
+  "pdf": "/Users/mkm/.qianfan/workspace/sessions/27fae6fe5f184730a07a869d0e81f35f/2026-11-13/new-chat/docs/docx-count-qpj1yrkv/service.pdf",
+  "pdf_sha256": "8211aa09578c04902f1e6dfaa3d5b1366dbee908e1d195b05eed03fd556ab07e",
+  "pdf_counter": "pypdf",
+  "engine_version": null,
+  "log_id": "15684800074515731309512603594208"
+}
