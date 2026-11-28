@@ -30,6 +30,15 @@ CHAT_API = "https://developer.zhihu.com/v1/chat/completions"
 MODEL = "zhida-thinking-1p5"
 CACHE_TTL = 3600
 CACHE = {}
+CACHE_LIMIT = 50
+
+
+def cache_put(key, topic, sources):
+    """写入话题缓存；超过上限按最旧淘汰，两条生成路径共用。"""
+    CACHE[key] = (time.time(), topic, sources)
+    while len(CACHE) > CACHE_LIMIT:
+        oldest = min(CACHE, key=lambda k: CACHE[k][0])
+        CACHE.pop(oldest, None)
 
 LEVEL_META = [
     ("01", "所以呢", "一句话的答案，连同它成立的条件"),
@@ -394,10 +403,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(500, {"ok": False, "code": "server_error", "message": str(e)[:200]})
             return
 
-        CACHE[key] = (time.time(), topic, sources)
-        if len(CACHE) > 50:
-            oldest = min(CACHE, key=lambda k: CACHE[k][0])
-            CACHE.pop(oldest, None)
+        cache_put(key, topic, sources)
         self.send_json(200, {"ok": True, "cached": False, "elapsed": round(time.time() - started, 1),
                              "topic": topic, "sources": sources})
 
@@ -438,7 +444,7 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception as e:
             self.send_json(500, {"ok": False, "code": "server_error", "message": str(e)[:200]})
             return
-        CACHE[hashlib.sha1(question.encode("utf-8")).hexdigest()] = (time.time(), topic, sources)
+        cache_put(hashlib.sha1(question.encode("utf-8")).hexdigest(), topic, sources)
         self.send_json(200, {"ok": True, "cached": False, "elapsed": round(time.time() - started, 1),
                              "topic": topic, "sources": sources})
 
