@@ -189,6 +189,34 @@ class ApiError(Exception):
         self.message = message
 
 
+# 公网部署的额度保护：直答免费额度 100 次/日，默认留 60 次余量给缓存未命中的真实访客。
+# 调大或设为 0 可关闭保护（例如做额度实验前）。
+try:
+    DAILY_LIMIT = int(os.environ.get("DAILY_GEN_LIMIT", "40"))
+except ValueError:
+    DAILY_LIMIT = 40
+QUOTA = {"day": "", "count": 0}
+
+
+def quota_state():
+    """返回 (今日已用次数, 上限)；跨天自动归零，上限 <= 0 表示不限制。"""
+    today = time.strftime("%Y-%m-%d")
+    if QUOTA["day"] != today:
+        QUOTA["day"] = today
+        QUOTA["count"] = 0
+    return QUOTA["count"], DAILY_LIMIT
+
+
+def quota_guard():
+    used, limit = quota_state()
+    if limit > 0 and used >= limit:
+        raise ApiError("quota", "今日实时生成次数已用完，精选话题不受影响")
+
+
+def quota_charge():
+    QUOTA["count"] += 1
+
+
 def generate_from(secret_value, question, answers):
     """调直答生成三档。平台对较长输入会返回固定兜底文案（100% 复现、<1s、finish=stop），
     检测到后自动缩小样本（减少条数、截短正文）逐级重试，并把生效参数打到日志用于观察阈值。"""
@@ -347,6 +375,8 @@ class Handler(SimpleHTTPRequestHandler):
                 "service": "yitidusan",
                 "secret_configured": bool(secret()),
                 "cached": len(CACHE),
+                "daily_used": quota_state()[0],
+                "daily_limit": DAILY_LIMIT,
             })
             return
         if urllib.parse.urlparse(self.path).path == "/api/ask":
@@ -391,6 +421,7 @@ class Handler(SimpleHTTPRequestHandler):
 
         started = time.time()
         try:
+            quota_guard()
             topic, sources = gen_topic(secret(), question)
         except ApiError as e:
             self.send_json(503 if e.code in ("auth", "no_secret") else 429 if e.code == "quota" else 502,
@@ -404,6 +435,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
 
         cache_put(key, topic, sources)
+        quota_charge()
         self.send_json(200, {"ok": True, "cached": False, "elapsed": round(time.time() - started, 1),
                              "topic": topic, "sources": sources})
 
@@ -416,6 +448,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(503, {"ok": False, "code": "no_secret", "message": "服务端未配置 ZHIHU_ACCESS_SECRET"})
             return
         try:
+            quota_guard()
             info = search_phase(secret(), question)
         except ApiError as e:
             self.send_json(503 if e.code in ("auth", "no_secret") else 429 if e.code == "quota" else 502,
@@ -436,6 +469,7 @@ class Handler(SimpleHTTPRequestHandler):
         _, question, answers = hit
         started = time.time()
         try:
+            quota_guard()
             topic, sources = generate_from(secret(), question, answers)
         except ApiError as e:
             self.send_json(503 if e.code in ("auth", "no_secret") else 429 if e.code == "quota" else 502,
@@ -445,6 +479,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_json(500, {"ok": False, "code": "server_error", "message": str(e)[:200]})
             return
         cache_put(hashlib.sha1(question.encode("utf-8")).hexdigest(), topic, sources)
+        quota_charge()
         self.send_json(200, {"ok": True, "cached": False, "elapsed": round(time.time() - started, 1),
                              "topic": topic, "sources": sources})
 
