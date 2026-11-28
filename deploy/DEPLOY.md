@@ -4,7 +4,7 @@
 
 ## 0. 上传包
 
-`deploy/yitidusan-deploy.zip`（32 KB，8 个文件，已排除密钥、备份、临时目录）。
+`yitidusan-deploy-patched.zip`（约 35 KB，7 个文件 + 目录项，已排除密钥、备份、临时目录；含 start.sh 启动入口）。
 
 包内结构：
 
