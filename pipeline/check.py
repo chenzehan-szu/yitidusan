@@ -88,7 +88,7 @@ if faint and bg:
     print("对比度 --faint/--bg = %.2f" % ratio)
 
 no_ids = [ "%s/%s" % (t["id"], p["id"]) for t in topics for p in t["purposes"]
-           if p["id"] == "act" or True if not all(c.get("ids") for c in p["levels"][2].get("camps", [])) ]
+           if not all(c.get("ids") for c in p["levels"][2].get("camps", [])) ]
 if no_ids:
     print("提示：%d 个用途的阵营缺少 ids，占比无法从回答编号独立复算" % len(no_ids))
 check((ROOT / "server.py").exists(), "缺少 server.py")
