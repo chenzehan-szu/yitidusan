@@ -349,7 +349,10 @@ def search_phase(secret_value, question):
     if len(answers) < 6:
         raise ApiError("no_data", "这个问题下没取到足够的真实回答，换个问法试试")
     token = hashlib.sha1((question + str(time.time())).encode("utf-8")).hexdigest()[:16]
-    SEARCH_CACHE[token] = (time.time(), question, answers)
+    now = time.time()
+    for k in [k for k, v in SEARCH_CACHE.items() if now - v[0] > SEARCH_TTL]:
+        SEARCH_CACHE.pop(k, None)
+    SEARCH_CACHE[token] = (now, question, answers)
     if len(SEARCH_CACHE) > 30:
         oldest = min(SEARCH_CACHE, key=lambda k: SEARCH_CACHE[k][0])
         SEARCH_CACHE.pop(oldest, None)
