@@ -7,6 +7,8 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from server import LABELS  # noqa: E402  读法与 label/hint 的唯一来源
 NON_VERB_HEAD = ("先", "如果", "你", "要", "三", "这", "那", "既然", "已经", "但", "而", "对")
 problems = []
 
@@ -59,6 +61,9 @@ for t in topics:
         check(len(camps) == 3, "%s/%s 阵营数不是 3" % (t["id"], p["id"]))
         check(sum(c["pct"] for c in camps) == 100, "%s/%s 占比合计不是 100" % (t["id"], p["id"]))
         check(p.get("weighting") == "vote_log", "%s/%s 缺少加权标记" % (t["id"], p["id"]))
+        check(LABELS.get(p["id"]) == (p["label"], p.get("hint", "")),
+              "%s/%s 的 label/hint 与 id 映射不一致：%s / %s" % (
+                  t["id"], p["id"], p["label"], p.get("hint", "")))
         check(p["band"].get("origin") == "整篇回答可点开核对", "%s/%s 出处文案不符" % (t["id"], p["id"]))
         check("位答主" not in p["band"].get("source", ""),
               "%s/%s band.source 仍写死答主数：%s" % (t["id"], p["id"], p["band"].get("source")))

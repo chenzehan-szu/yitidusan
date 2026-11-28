@@ -37,6 +37,13 @@ LEVEL_META = [
     ("03", "谁不同意", "三派各占多少，反方到底在反对什么"),
 ]
 
+# 读法的 id→(label, hint) 由服务端定死，不采信模型回填，避免抄示例文案导致按钮与提示语错位。
+LABELS = {
+    "decide": ("该不该", "我还没拿定主意"),
+    "understand": ("为什么", "我想弄明白在争什么"),
+    "act": ("怎么做", "我已经决定了，从哪开始"),
+}
+
 PROMPT = """你在为一个叫「一题三读」的产品整理内容：把同一个问题下的真实知乎回答，拆成 2–3 种读法，每种读法都按三个深度写。
 
 问题：{question}
@@ -213,6 +220,9 @@ def generate_from(secret_value, question, answers):
     votes = [int(a.get("vote") or 0) for a in answers]
     purposes = []
     for p in (data.get("purposes") or [])[:3]:
+        pid = p.get("id")
+        if pid not in LABELS:
+            continue
         camps = [c for c in (p.get("camps") or []) if c.get("ids")][:3]
         levels_in = p.get("levels") or []
         if len(camps) != 3 or len(levels_in) < 3:
@@ -250,9 +260,9 @@ def generate_from(secret_value, question, answers):
             continue
 
         purposes.append({
-            "id": p.get("id") or "p%d" % (len(purposes) + 1),
-            "label": p.get("label") or "读法",
-            "hint": p.get("hint") or "",
+            "id": pid,
+            "label": LABELS[pid][0],
+            "hint": LABELS[pid][1],
             "lead": p.get("lead") or "",
             "band": p.get("band") or {"source": "引用 %d 条回答" % len(answers),
                                       "split": "", "origin": "整篇回答可点开核对"},
