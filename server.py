@@ -485,11 +485,15 @@ class Handler(SimpleHTTPRequestHandler):
 
     def send_json(self, status, obj):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            # 生成要 30–60 秒，用户等不及关掉页面属正常情况，不必在日志里留堆栈
+            self.close_connection = True
 
 
 def main():
