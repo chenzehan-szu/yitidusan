@@ -214,6 +214,7 @@ def quota_guard():
 
 
 def quota_charge():
+    quota_state()  # 先初始化当日日期，否则服务启动首日的计数会被下一次 quota_state 的跨天重置清零
     QUOTA["count"] += 1
 
 
