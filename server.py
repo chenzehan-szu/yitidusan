@@ -264,8 +264,8 @@ def generate_from(secret_value, question, answers):
         raise ApiError("gen_failed", "生成结果不完整，换一个问题再试")
 
     authors = [a.get("author") for a in answers if a.get("author")]
-    meta = "%d 条真实回答中取 %d 条（%d 位署名答主） · 实时取自知乎开放平台" % (
-        len(answers), len(answers), len(set(authors)))
+    meta = "引用 %d 条真实回答（%d 位署名答主） · 实时取自知乎开放平台" % (
+        len(answers), len(set(authors)))
     topic = {
         "id": "live-" + hashlib.sha1(question.encode("utf-8")).hexdigest()[:10],
         "question": question,
