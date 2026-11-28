@@ -56,6 +56,21 @@
   .ask-status[data-state="error"]{color:#B4453C}
   .ask-status[data-state="ok"]{color:var(--muted)}
 
+  .demo-banner{
+    display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;
+    background:#FFF6E6;border:1px solid #E8B34A;border-left:4px solid #D98A00;
+    border-radius:10px;padding:12px 16px;margin:-14px 0 26px;
+    font-size:13px;line-height:1.7;color:#6B4210;
+  }
+  .demo-banner[hidden]{display:none}
+  .demo-banner b{color:#9A5A00;white-space:nowrap}
+  .demo-banner button{
+    font:inherit;font-size:12px;color:#6B4210;background:transparent;
+    border:1px solid #C99A4A;border-radius:6px;padding:3px 10px;
+    cursor:pointer;margin-left:auto;white-space:nowrap;
+  }
+  .demo-banner button:hover{background:#FBE9C8}
+
   .purposes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:36px}
   .purposes button{
     font:inherit;font-size:14px;text-align:left;background:var(--surface);
@@ -234,6 +249,11 @@
     <button type="submit" id="askBtn">读这个问题</button>
   </form>
   <p class="ask-status" id="askStatus" role="status" aria-live="polite">用知乎真实回答现场生成三档读法，通常 20–60 秒；也可以先看下面 3 个已整理的话题。</p>
+  <div class="demo-banner" id="demoBanner" role="status" hidden>
+    <b>演示模式</b>
+    <span id="demoText"></span>
+    <button type="button" id="demoClose">返回精选话题</button>
+  </div>
 
   <nav class="purposes" id="purposes"></nav>
 
@@ -330,6 +350,9 @@
     askInput: document.getElementById("askInput"),
     askBtn: document.getElementById("askBtn"),
     askStatus: document.getElementById("askStatus"),
+    demoBanner: document.getElementById("demoBanner"),
+    demoText: document.getElementById("demoText"),
+    demoClose: document.getElementById("demoClose"),
     toast: document.getElementById("toast")
   };
 
@@ -402,7 +425,7 @@
       b.type = "button";
       b.textContent = String(t.question || "").replace(/[？?]$/, "");
       b.setAttribute("aria-current", i === state.t ? "true" : "false");
-      b.onclick = function(){ state.t = i; state.p = 0; state.d = getPref(TOPICS[i].id) || 1; renderAll(); };
+      b.onclick = function(){ clearDemo(); state.t = i; state.p = 0; state.d = getPref(TOPICS[i].id) || 1; renderAll(); };
       el.switch.appendChild(b);
     });
   }
@@ -566,7 +589,43 @@
     el.askBtn.textContent = b ? "生成中…" : "读这个问题";
   }
 
+  // 现场生成失败时的降级：只展示已整理好的真实精选话题，并明确标注「这不是你问的问题」。
+  // 服务端不返回任何编造内容，前端也不凭问题描述拼凑答案。
+  var DEMO_ERRORS = { quota:1, no_data:1, gen_failed:1, search_failed:1,
+                      network:1, server_error:1, no_secret:1, auth:1, expired:1, http:1 };
+  var demoOn = false;
+
+  function clearDemo(){
+    if (!demoOn) return;
+    demoOn = false;
+    if (el.demoBanner) el.demoBanner.hidden = true;
+  }
+
+  function enterDemoMode(asked, reason){
+    var idx = 0;
+    for (var i = 0; i < TOPICS.length; i++){
+      if (!TOPICS[i].live){ idx = i; break; }
+    }
+    var sample = (TOPICS[idx] && TOPICS[idx].question) || "精选话题";
+    demoOn = true;
+    if (el.demoText){
+      el.demoText.textContent = "现场未能生成你问的「" + asked + "」（" + (reason || "暂时不可用") +
+        "）。下面展示的是已整理好的真实话题「" + sample + "」，并不是你这个问题的答案；" +
+        "卡片下方的出处可以逐条点开核对原文。";
+    }
+    if (el.demoBanner) el.demoBanner.hidden = false;
+    state.t = idx; state.p = 0;
+    state.d = getPref(TOPICS[idx] ? TOPICS[idx].id : "") || 1;
+    renderAll();
+    announce("演示模式：展示精选话题示例，不是所提问的真实回答");
+  }
+
+  if (el.demoClose){
+    el.demoClose.onclick = function(){ clearDemo(); setAsk("ok", "已返回精选话题。"); };
+  }
+
   function addLiveTopic(topic, sources){
+    clearDemo();
     if (sources) SOURCES[topic.id] = sources;
     var idx = -1;
     for (var i = 0; i < TOPICS.length; i++){
@@ -579,6 +638,7 @@
   }
 
   function askQuestion(q){
+    clearDemo();
     setBusy(true);
     setAsk("loading", "① 正在从知乎取这个问题下的真实回答…");
     var phase = setTimeout(function(){
@@ -613,11 +673,15 @@
       setAsk("ok", "③ 已生成：" + res.body.topic.question + "（" + how + "）。原文回答可在卡片下方逐条点开。");
     }).catch(function(err){
       clearTimeout(phase);
-      var msg = "实时生成不可用：" + (err.message || "网络错误") + "。已保留精选话题，可以先看它们。";
+      var code = err.code || "http";
       if (location.protocol === "file:") {
-        msg = "当前是直接打开文件，没有连到本地服务。运行 python3 server.py 后再试；也可以先看下面 3 个精选话题。";
+        setAsk("error", "当前是直接打开文件，没有连到本地服务。运行 python3 server.py 后再试；也可以先看下面 3 个精选话题。");
+      } else if (DEMO_ERRORS[code]) {
+        setAsk("ok", "现场生成不可用（" + code + "），已切到演示模式：展示的是精选话题示例，不是你问的问题。");
+        enterDemoMode(q, err.message || "服务暂时不可用");
+      } else {
+        setAsk("error", "实时生成不可用：" + (err.message || "网络错误") + "。已保留精选话题，可以先看它们。");
       }
-      setAsk("error", msg);
     }).then(function(){ setBusy(false); });
   }
 
