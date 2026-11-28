@@ -454,13 +454,6 @@
     });
   }
 
-  function sampleInfo(t){
-    var meta = String((t && t.meta) || "");
-    var a = meta.match(/(\d+)\s*条/);
-    var b = meta.match(/(\d+)\s*位/);
-    return { answers: a ? Number(a[1]) : 0, authors: b ? Number(b[1]) : 0 };
-  }
-
   function sourcesOf(t){
     var s = t ? SOURCES[t.id] : null;
     return (s && Array.isArray(s.items)) ? s.items : [];
