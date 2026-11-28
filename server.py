@@ -174,18 +174,29 @@ class ApiError(Exception):
 
 
 def generate_from(secret_value, question, answers):
-    payload = {
-        "model": MODEL,
-        "stream": False,
-        "messages": [{"role": "user", "content": PROMPT.format(question=question, answers=build_block(answers))}],
-    }
+    """调直答生成三档。平台对较长输入会返回固定兜底文案（100% 复现、<1s、finish=stop），
+    检测到后自动缩小样本（减少条数、截短正文）逐级重试，并把生效参数打到日志用于观察阈值。"""
     last = None
-    for _ in range(2):
+    data = None
+    plans = [(300, len(answers)), (160, min(len(answers), 12)), (90, min(len(answers), 8))]
+    for cut, n in plans:
+        payload = {
+            "model": MODEL,
+            "stream": False,
+            "messages": [{"role": "user", "content": PROMPT.format(
+                question=question, answers=build_block(answers[:n], cut=cut))}],
+        }
         try:
             resp = http_json(CHAT_API, secret_value, payload)
             raw = (resp.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+            if raw.strip().startswith("我会回答"):
+                last = "平台返回兜底文案（疑似输入过长或触发风控）"
+                print("[gen] 命中兜底文案，缩小样本重试 cut=%d n=%d" % (cut, n))
+                continue
             data = parse_json(raw)
             if data.get("purposes"):
+                print("[gen] 成功 cut=%d n=%d prompt=%d字" % (
+                    cut, n, len(PROMPT.format(question=question, answers=build_block(answers[:n], cut=cut)))))
                 break
             last = "模型返回内容为空"
         except urllib.error.HTTPError as e:
@@ -196,7 +207,7 @@ def generate_from(secret_value, question, answers):
             last = "直答接口返回 HTTP %d" % e.code
         except Exception as e:
             last = str(e)
-    else:
+    if not (data and data.get("purposes")):
         raise ApiError("gen_failed", last or "生成失败")
 
     votes = [int(a.get("vote") or 0) for a in answers]
