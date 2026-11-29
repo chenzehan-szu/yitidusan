@@ -4,7 +4,9 @@
 
 ## 0. 上传包
 
-`yitidusan-deploy-patched.zip`（约 35 KB，7 个文件 + 目录项，已排除密钥、备份、临时目录；含 start.sh 启动入口）。
+`yitidusan-deploy-fixed.zip`（约 35 KB，8 个条目 = 7 个文件 + app/ 目录项，已排除密钥、备份、临时目录；含 start.sh 启动入口）。
+
+注意：目录下另有 `yitidusan-deploy-patched.zip`（0 字节，已损坏）和 `yitidusan-deploy.zip`（旧版），**都不要上传**。只传 fixed 这一个。
 
 包内结构：
 
@@ -21,11 +23,11 @@ app/
 
 ## 1. 创建项目
 
-项目广场 → 创建项目 → 填写标题、一句话简介、赛道（社区 × 知识发现）、封面图、标签。
+项目广场 → 创建项目 → 填写标题、一句话简介、赛道（AI × 知识与探索）、封面图、标签。
 
 ## 2. 源码发布
 
-在项目里选「源码发布」，把平台给出的提示词交给本地 Agent，让它按平台约定整理源码包；把 `yitidusan-deploy.zip` 上传。
+在项目里选「源码发布」，上传 `yitidusan-deploy-fixed.zip`。
 
 平台约定通常是：
 
