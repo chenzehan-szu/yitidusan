@@ -71,6 +71,20 @@
   }
   .demo-banner button:hover{background:#FBE9C8}
 
+  .axis-guide{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    background:var(--accent-soft);border:1px solid #C4D8EF;border-radius:10px;
+    padding:9px 14px;margin-bottom:14px;font-size:12px;color:var(--muted);line-height:1.5;
+  }
+  .axis-guide[hidden]{display:none}
+  .axis-step{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:17px;height:17px;border-radius:50%;background:var(--accent);color:#fff;
+    font-size:11px;font-weight:600;flex:0 0 auto;
+  }
+  .axis-guide b{font-weight:600;color:var(--ink)}
+  .axis-sep{color:var(--faint);margin:0 2px}
+  .axis-now{margin-left:auto;color:var(--accent);font-weight:500}
   .purposes{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:36px}
   .purposes button{
     font:inherit;font-size:14px;text-align:left;background:var(--surface);
@@ -179,21 +193,37 @@
   .band b{display:block;font-size:11px;font-weight:400;color:var(--faint);margin-bottom:3px;letter-spacing:.5px}
 
   .src{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
-  .src summary{
-    font-size:12px;color:var(--accent);cursor:pointer;list-style:none;
-    display:flex;align-items:center;gap:6px;user-select:none;
+  .src-head{
+    display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    font-size:12px;color:var(--accent);margin-bottom:10px;
   }
-  .src summary::-webkit-details-marker{display:none}
-  .src summary::before{content:"＋";font-size:11px;color:var(--faint)}
-  .src[open] summary::before{content:"－"}
-  .src summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
-  .src ol{list-style:none;counter-reset:s;margin-top:12px;display:grid;gap:9px}
+  .src-head b{font-weight:600}
+  .src-head span{color:var(--faint)}
+  .src ol{list-style:none;counter-reset:s;display:grid;gap:9px}
   .src li{counter-increment:s;display:flex;gap:10px;align-items:baseline;font-size:13px;line-height:1.55}
-  .src li::before{content:counter(s,decimal-leading-zero);font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;flex:0 0 18px}
+  .src li::before{
+    content:counter(s,decimal-leading-zero);font-size:11px;color:var(--faint);
+    font-variant-numeric:tabular-nums;flex:0 0 18px;
+  }
+  .src li.more{display:none}
+  .src.expanded li.more{display:flex}
   .src a{color:var(--ink);text-decoration:none;border-bottom:1px solid #C4D8EF;padding-bottom:1px}
   .src a:hover{color:var(--accent);border-bottom-color:var(--accent)}
   .src a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
   .src-meta{color:var(--faint);font-size:11px;white-space:nowrap}
+  .src-more{
+    font:inherit;font-size:12px;color:var(--accent);background:transparent;border:0;
+    border-bottom:1px solid #C4D8EF;padding:2px 0 1px;margin-top:8px;cursor:pointer;
+  }
+  .src-more:hover{border-bottom-color:var(--accent)}
+  .ref{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:17px;height:17px;padding:0 3px;margin-left:3px;
+    font-size:10px;font-weight:500;color:var(--accent);text-decoration:none;
+    background:var(--accent-soft);border-radius:4px;vertical-align:1px;
+  }
+  .ref:hover{background:#C4D8EF}
+  .ref:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
   .empty{padding:26px 0 10px}
   .empty b{display:block;font-size:17px;font-weight:600;margin-bottom:8px}
@@ -255,6 +285,11 @@
     <button type="button" id="demoClose">返回精选话题</button>
   </div>
 
+  <div class="axis-guide" id="axisGuide">
+    <span class="axis-step">1</span><b>横向选读法</b><span class="axis-sep">→</span>
+    <span class="axis-step">2</span><b>纵向选深度</b><span class="axis-sep">→</span>
+    <span class="axis-now">你正在读「<span id="axisNow">—</span>」这一格</span>
+  </div>
   <nav class="purposes" id="purposes"></nav>
 
   <section class="stage">
@@ -281,6 +316,7 @@
   <footer>
     <b>先选你要干什么</b>（该不该 / 为什么 / 怎么做），再拖左侧决定读多深：<b>所以呢</b>给你一句准话，<b>怎么推的</b>给你推断的过程和它失效的条件，<b>谁不同意</b>给你三派各占多少、反方到底在反对什么。<br>
     三档都不会把「有人不同意」删掉——摘要工具删掉的那部分，恰好是这个产品的内容。<br>
+    每张卡片下方常驻「本格依据」的知乎原文链接；「谁不同意」这一档，三派观点后面的小数字角标可直接跳到对应回答核对。<br>
     数据来自知乎开放平台：每个话题抓取真实回答，按立场归成三派，再由知乎直答写成三档。三派占比的分母是本话题被引用的 18 条回答，按赞同数取对数加权，避免单条爆款主导；立场归并由模型完成，编辑只做校对。<br>
     当前只覆盖 3 个议题（考研、婚姻、职业选择），不是通用问答：库里没有的议题不会临时生成。<br>
     觉得太浅或看不懂，点卡片下方反馈即可换档；你的深度偏好只记在这台设备的浏览器里，不会上传。
@@ -336,6 +372,8 @@
     prefText: document.getElementById("prefText"),
     prefClear: document.getElementById("prefClear"),
     purposes: document.getElementById("purposes"),
+    axisGuide: document.getElementById("axisGuide"),
+    axisNow: document.getElementById("axisNow"),
     track: document.getElementById("track"),
     fill: document.getElementById("fill"),
     thumb: document.getElementById("thumb"),
@@ -475,6 +513,11 @@
     el.stops.querySelectorAll("button").forEach(function(b){
       b.dataset.on = (Number(b.dataset.lv) === state.d) ? "true" : "false";
     });
+    var p = purpose();
+    if (el.axisNow){
+      el.axisNow.textContent = ((p && p.label) || "—") + " × " + ((lv && lv.name) || ("第 " + state.d + " 档"));
+    }
+    if (el.axisGuide) el.axisGuide.hidden = false;
   }
 
   function sourcesOf(t){
@@ -486,22 +529,43 @@
     return '<div class="empty"><b>' + esc(title) + '</b><span>' + esc(hint) + '</span></div>';
   }
 
-  function campsHTML(camps){
+  function campsHTML(camps, items){
     return '<div class="camps">' + camps.map(function(c, i){
       var pct = clampPct(c.pct);
       return '<div class="camp">' +
         '<div class="camp-top"><span class="camp-name">' + esc(c.name) + '</span>' +
         '<span class="camp-pct">' + pct + '%</span></div>' +
         '<div class="camp-bar"><i style="width:' + pct + '%;background:' + CAMP_COLORS[i % CAMP_COLORS.length] + '"></i></div>' +
-        '<div class="camp-line">' + esc(c.line) + '</div>' +
+        '<div class="camp-line">' + esc(c.line) + refBadges(c.ids, items) + '</div>' +
       '</div>';
     }).join("") + '</div>';
   }
 
-  function sourcesHTML(t, p){
+  // 把 [A1,A2] 这样的回答编号映射成来源序号角标；编号来自生成时的回答顺序，与 sources.items 一一对应。
+  function refBadges(ids, items){
+    if (!ids || !ids.length || !items.length) return "";
+    var out = [];
+    for (var i = 0; i < ids.length; i++){
+      var m = /^A?(\d+)$/i.exec(String(ids[i]).trim());
+      if (!m) continue;
+      var n = parseInt(m[1], 10);
+      var it = items[n - 1];
+      if (!it) continue;
+      var url = safeUrl(it.url);
+      if (!url) continue;
+      out.push('<a class="ref" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" ' +
+        'title="' + esc((it.author || "知乎回答") + (it.vote ? " · 赞 " + it.vote : "")) + '" ' +
+        'aria-label="查看第 ' + n + ' 条知乎原文">' + n + '</a>');
+    }
+    return out.join("");
+  }
+
+  function sourcesHTML(t, p, lv){
     var items = sourcesOf(t);
     if (!items.length) return "";
-    var rows = items.map(function(it){
+    var camps = (lv && lv.camps) || [];
+    var show = 6;
+    var rows = items.map(function(it, i){
       var url = safeUrl(it.url);
       var name = it.title || (it.type === "Article" ? "知乎文章" : "知乎回答");
       var meta = [it.author || "匿名用户", it.vote ? ("赞 " + it.vote) : "", it.type === "Article" ? "文章" : "回答"]
@@ -509,10 +573,17 @@
       var head = url
         ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(name) + '</a>'
         : '<span>' + esc(name) + '</span>';
-      return '<li>' + head + '<span class="src-meta">' + esc(meta) + '</span></li>';
+      return '<li' + (i >= show ? ' class="more"' : '') + ' id="src-' + (i + 1) + '">' + head +
+        '<span class="src-meta">' + esc(meta) + '</span></li>';
     }).join("");
-    return '<details class="src" id="srcBox"><summary>' + esc(p ? p.label : '') + ' · 原文出处 ' + items.length + ' 条，点开可核对</summary>' +
-      '<ol>' + rows + '</ol></details>';
+    var scope = camps.length ? '本格三派各自引用的回答' : '本格依据的知乎回答';
+    var more = items.length > show
+      ? '<button type="button" class="src-more" id="srcMore">展开全部 ' + items.length + ' 条</button>'
+      : '';
+    return '<div class="src" id="srcBox">' +
+      '<div class="src-head"><b>' + esc(scope) + ' · ' + items.length + ' 条</b>' +
+      '<span>每条都可点开核对知乎原文</span></div>' +
+      '<ol>' + rows + '</ol>' + more + '</div>';
   }
 
   function feedbackHTML(){
@@ -541,7 +612,7 @@
     if (lv.camps && lv.camps.length){
       var cited = sourcesOf(t).length;
       out.push('<div class="sample">占比分母：本话题被引用 <b>' + cited + '</b> 条回答 · 按赞同数取对数加权</div>');
-      out.push(campsHTML(lv.camps));
+      out.push(campsHTML(lv.camps, sourcesOf(t)));
     }
     if (lv.note) out.push('<div class="note">' + esc(lv.note) + '</div>');
     out.push(feedbackHTML());
@@ -722,12 +793,21 @@
   var lastSrcKey = null;
   function renderSources(){
     if (!el.srcWrap) return;
-    var t = topic(), p = purpose();
+    var t = topic(), p = purpose(), lv = level();
     if (!t || !p){ el.srcWrap.innerHTML = ""; lastSrcKey = null; return; }
-    var key = t.id + "/" + p.id;
+    var key = t.id + "/" + p.id + "/" + state.d;
     if (key === lastSrcKey) return;
     lastSrcKey = key;
-    el.srcWrap.innerHTML = sourcesHTML(t, p);
+    el.srcWrap.innerHTML = sourcesHTML(t, p, lv);
+    var more = document.getElementById("srcMore");
+    if (more){
+      more.onclick = function(){
+        var box = document.getElementById("srcBox");
+        if (!box) return;
+        var open = box.classList.toggle("expanded");
+        this.textContent = open ? "收起" : "展开全部 " + sourcesOf(t).length + " 条";
+      };
+    }
   }
 
   function announce(msg){
@@ -765,6 +845,7 @@
     }
     renderSlider();
     renderCard();
+    renderSources();
     renderPrefNote();
     writeURL();
     var lv = level();
